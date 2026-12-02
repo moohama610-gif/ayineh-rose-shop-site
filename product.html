@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#641B35">
+<title>محصول | آیینه‌رز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<main class="wrap page pdp" id="main"><p class="note">در حال بارگذاری محصول…</p></main>
+<div class="pdp-zoom" id="zoom" role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر" hidden><button type="button" class="pdp-zoom-close" id="zoomClose" aria-label="بستن">×</button><div id="zoomContent"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/common.js"></script>
+<script src="/js/art.js"></script>
+<script>
+(function(){
+  "use strict";
+  shell("shop");
+  var SKINS={oily:"چرب",dry:"خشک",combo:"مختلط",sens:"حساس"};
+  var id=Number(new URLSearchParams(location.search).get("id"));
+  var main=$("#main"), zoom=$("#zoom"), zoomContent=$("#zoomContent");
+  var currentProduct=null, quantity=1;
+  function addCart(p,qty){
+    var c=store("ayr.cart")||{},cur=Number(c[p.id])||0;
+    if(cur+qty>p.s){toast("موجودی این کالا کافی نیست؛ موجودی: "+fa(p.s));return}
+    c[p.id]=cur+qty;store("ayr.cart",c);toast(fa(qty)+" عدد به سبد خرید اضافه شد");
+    var b=$("header.site .iconbtn[href='/#cart'] .badge");
+    if(b)b.textContent=fa(cartCount());else{var a=$("header.site .iconbtn[href='/#cart']");if(a)a.insertAdjacentHTML("beforeend",'<span class="badge num">'+fa(cartCount())+'</span>')}
+  }
+  function miniCard(p){
+    return '<article class="card" style="--c:'+esc(p.c)+'"><a class="art" href="/product?id='+p.id+'" aria-label="'+esc(p.n)+'">'+artOf(p)+'</a><div class="cbody"><span class="ccat">'+esc(CAT_FA[p.cat]||"")+'</span><a class="cname" href="/product?id='+p.id+'" style="text-decoration:none">'+esc(p.n)+'</a><div class="cfoot"><span class="price num"><b>'+fa(p.p)+' <small>تومان</small></b></span></div></div></article>';
+  }
+  function openZoom(html){zoomContent.innerHTML=html;zoom.hidden=false;document.body.style.overflow="hidden";$("#zoomClose").focus()}
+  function closeZoom(){zoom.hidden=true;zoomContent.innerHTML="";document.body.style.overflow=""}
+  $("#zoomClose").addEventListener("click",closeZoom);
+  zoom.addEventListener("click",function(e){if(e.target===zoom)closeZoom()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!zoom.hidden)closeZoom()});
+  function render(p){
+    currentProduct=p;document.title=p.n+" | آیینه‌رز";
+    var out=p.s<=0, hero=p.image?'<img class="pdp-main-img" src="'+esc(p.image)+'" alt="'+esc(p.n)+'" id="heroImage">':'<div class="pdp-art" id="heroArt">'+artOf(p)+'</div>';
+    var thumbs='<button class="pdp-thumb active" type="button" data-view="main" aria-label="تصویر اصلی">'+(p.image?'<img src="'+esc(p.image)+'" alt="">':artOf(p))+'</button>';
+    if(p.image)thumbs+='<button class="pdp-thumb" type="button" data-view="art" aria-label="نمای گرافیکی محصول">'+art(p.k,p.c)+'</button>';
+    main.innerHTML=
+      '<div class="crumbs"><a href="/">فروشگاه</a> <span>›</span> '+esc(CAT_FA[p.cat]||"محصولات")+' <span>›</span> '+esc(p.n)+'</div>'+ 
+      '<section class="pdp-layout" style="--c:'+esc(p.c)+'">'+
+        '<div class="pdp-gallery"><div class="pdp-hero" id="pdpHero">'+hero+(p.tag?'<span class="tag">'+esc(p.tag)+'</span>':'')+'<button class="pdp-zoom-btn" type="button" id="zoomBtn" aria-label="بزرگ‌نمایی تصویر">⌕</button></div><div class="pdp-thumbs" id="pdpThumbs">'+thumbs+'</div><p class="pdp-hint">برای مشاهدهٔ تصویر در اندازهٔ بزرگ، روی آن بزنید.</p></div>'+
+        '<div class="pdp-info"><span class="ccat">'+esc(CAT_FA[p.cat]||"")+(p.brand?' · '+esc(p.brand):'')+'</span><h1>'+esc(p.n)+'</h1>'+
+          '<div class="pdp-rating"><span class="stars" aria-label="امتیاز '+fa(p.r)+' از ۵">★★★★★</span><b class="num">'+fa(Number(p.r||0).toFixed(1))+'</b><span>از ۵</span><span class="pdp-dot">·</span><span>'+fa(p.v||0)+' نظر ثبت‌شده</span></div>'+
+          '<p class="pdp-description">'+esc(p.d||"اطلاعات توضیحی این محصول هنوز ثبت نشده است.")+'</p>'+
+          '<div class="pdp-price-row">'+(p.old?'<span class="pdp-old num">'+money(p.old)+'</span>':'')+'<strong class="pdp-price num">'+money(p.p)+'</strong>'+(p.old&&p.old>p.p?'<span class="pdp-discount">'+fa(Math.round((p.old-p.p)*100/p.old))+'٪ تخفیف</span>':'')+'</div>'+
+          '<div class="pdp-stock '+(out?'is-out':'')+'">'+(out?'<span class="stock-dot"></span> در حال حاضر ناموجود است': '<span class="stock-dot"></span> موجود در انبار'+(p.s<=8?' · فقط '+fa(p.s)+' عدد باقی مانده':'') )+'</div>'+
+          '<div class="pdp-buy"><div class="pdp-qty" aria-label="تعداد"><button type="button" id="qtyMinus" aria-label="کم کردن تعداد" '+(out?'disabled':'')+'>−</button><output id="qtyValue" class="num">۱</output><button type="button" id="qtyPlus" aria-label="زیاد کردن تعداد" '+(out?'disabled':'')+'>+</button></div><button class="btn acc pdp-add" id="add" type="button" '+(out?'disabled':'')+'>'+(out?'ناموجود':'افزودن به سبد خرید')+'</button></div>'+
+          '<div class="pdp-perks"><div><span>✓</span> خرید امن و آسان</div><div><span>↗</span> ارسال به سراسر کشور</div><div><span>♡</span> پشتیبانی آیینه‌رز</div></div>'+
+        '</div></section>'+
+      '<section class="pdp-details"><div class="pdp-section-head"><span>جزئیات محصول</span><h2>آنچه بهتر است بدانید</h2></div><div class="pdp-detail-grid">'+
+        '<article class="pdp-detail-card"><h3>مشخصات</h3><dl class="spec">'+(p.sp&&p.sp.length?p.sp.map(function(s){return '<dt>'+esc(s[0])+'</dt><dd>'+esc(s[1])+'</dd>'}).join(""):'<dd class="pdp-empty">مشخصاتی برای این محصول ثبت نشده است.</dd>')+(p.skin&&p.skin.length?'<dt>نوع پوست</dt><dd>'+p.skin.map(function(k){return esc(SKINS[k]||k)}).join("، ")+'</dd>':'')+'</dl></article>'+
+        '<article class="pdp-detail-card"><h3>'+(p.cat==="per"?"نت‌های رایحه":"ترکیبات کلیدی")+'</h3>'+(p.ing&&p.ing.length?'<div class="ings">'+p.ing.map(function(i){return '<span>'+esc(i)+'</span>'}).join("")+'</div>':'<p class="pdp-empty">اطلاعاتی در این بخش ثبت نشده است.</p>')+'<p class="pdp-disclaimer">ترکیبات و ویژگی‌های درج‌شده بر اساس اطلاعات ثبت‌شده برای کالا هستند. پیش از مصرف، توضیحات روی بسته‌بندی را بررسی کنید.</p></article>'+
+      '</div></section>'+
+      '<section class="pdp-reviews"><div><span class="pdp-kicker">بازخورد خریداران</span><h2>امتیاز کاربران</h2><p>میانگین امتیاز نظرهای تأییدشده</p></div><div class="pdp-review-score"><strong class="num" id="reviewAvg">'+fa(Number(p.r||0).toFixed(1))+'</strong><span class="stars">★★★★★</span><small id="reviewCount">'+fa(p.v||0)+' نظر</small></div></section><section class="pdp-review-area"><div class="pdp-section-head"><span>تجربهٔ شما</span><h2>نظر خریداران</h2></div><div id="reviewList"><p class="note">در حال بارگذاری نظرها…</p></div><div class="pdp-review-form"><h3>ثبت نظر جدید</h3><p class="note">برای ثبت نظر باید وارد حساب کاربری شده باشید. نظرها پس از بررسی مدیر نمایش داده می‌شوند.</p><form id="reviewForm"><label for="reviewRating">امتیاز شما</label><select id="reviewRating"><option value="5">۵ - عالی</option><option value="4">۴ - خوب</option><option value="3">۳ - متوسط</option><option value="2">۲ - ضعیف</option><option value="1">۱ - خیلی ضعیف</option></select><label for="reviewTitle">عنوان نظر</label><input id="reviewTitle" maxlength="80" required placeholder="خلاصه تجربه شما"><label for="reviewBody">متن نظر</label><textarea id="reviewBody" maxlength="700" minlength="10" required placeholder="تجربه‌تان درباره این محصول را بنویسید…"></textarea><button class="btn acc" type="submit">ارسال برای بررسی</button><p id="reviewMsg" class="note" role="status"></p></form></div></section>'+
+      '<section class="pdp-related-section"><div class="pdp-section-head"><span>انتخاب‌های هماهنگ</span><h2>محصولات مرتبط</h2></div><div class="grid" id="rel"><p class="note">در حال بارگذاری…</p></div></section>';
+    var add=$("#add");if(add)add.addEventListener("click",function(){addCart(p,quantity)});
+    function updateQty(next){quantity=Math.max(1,Math.min(p.s||1,next));$("#qtyValue").textContent=fa(quantity)}
+    $("#qtyMinus").addEventListener("click",function(){updateQty(quantity-1)});
+    $("#qtyPlus").addEventListener("click",function(){updateQty(quantity+1)});
+    $("#zoomBtn").addEventListener("click",function(){openZoom(p.image?'<img src="'+esc(p.image)+'" alt="'+esc(p.n)+'">':'<div class="pdp-zoom-art">'+art(p.k,p.c)+'</div>')});
+    $("#pdpThumbs").addEventListener("click",function(e){var b=e.target.closest("button[data-view]");if(!b)return;$$('.pdp-thumb',this).forEach(function(x){x.classList.toggle("active",x===b)});var hero=$("#pdpHero");var tag=hero.querySelector(".tag");var zoomBtn=hero.querySelector(".pdp-zoom-btn");hero.innerHTML=(b.dataset.view==="art"?'<div class="pdp-art">'+art(p.k,p.c)+'</div>':(p.image?'<img class="pdp-main-img" src="'+esc(p.image)+'" alt="'+esc(p.n)+'">':'<div class="pdp-art">'+art(p.k,p.c)+'</div>'))+(tag?tag.outerHTML:'')+(zoomBtn?zoomBtn.outerHTML:'<button class="pdp-zoom-btn" type="button" id="zoomBtn" aria-label="بزرگ‌نمایی تصویر">⌕</button>');$("#zoomBtn").addEventListener("click",function(){openZoom(p.image?'<img src="'+esc(p.image)+'" alt="'+esc(p.n)+'">':'<div class="pdp-zoom-art">'+art(p.k,p.c)+'</div>')})});
+    function loadReviews(){api("/api/products/"+p.id+"/reviews").then(function(data){
+      $("#reviewAvg").textContent=fa(Number(data.average||0).toFixed(1));$("#reviewCount").textContent=fa(data.count)+" نظر";
+      $("#reviewList").innerHTML=data.reviews.length?data.reviews.map(function(r){return '<article class="review-item"><div class="review-top"><b>'+esc(r.name)+'</b><span class="stars">'+"★".repeat(r.rating)+"☆".repeat(5-r.rating)+'</span></div><h3>'+esc(r.title)+'</h3><p>'+esc(r.body)+'</p><small>'+(r.verified?'خریدار تأییدشده · ':'')+esc(String(r.created||'').slice(0,10))+'</small></article>'}).join(""):'<p class="note">هنوز نظری برای این محصول ثبت نشده است.</p>';
+    }).catch(function(){$("#reviewList").innerHTML='<p class="note">بارگذاری نظرها ممکن نشد.</p>'})}
+    loadReviews();
+    $("#reviewForm").addEventListener("submit",function(e){e.preventDefault();var msg=$("#reviewMsg");msg.textContent="در حال ارسال…";api("/api/products/"+p.id+"/reviews",{method:"POST",body:{rating:$("#reviewRating").value,title:$("#reviewTitle").value,body:$("#reviewBody").value}}).then(function(r){msg.textContent=r.message;$("#reviewForm").reset()}).catch(function(er){msg.textContent=er.message})});
+    api("/api/products").then(function(all){var rel=all.filter(function(x){return x.cat===p.cat&&x.id!==p.id}).slice(0,4);$("#rel").innerHTML=rel.length?rel.map(miniCard).join(""):'<p class="note">در حال حاضر محصول مرتبطی ثبت نشده است.</p>'}).catch(function(){$("#rel").innerHTML='<p class="note">بارگذاری محصولات مرتبط ممکن نشد.</p>'});
+  }
+  if(!id){main.innerHTML='<h1>محصول پیدا نشد</h1><p><a href="/">بازگشت به فروشگاه</a></p>';return}
+  api("/api/products/"+id).then(render).catch(function(e){main.innerHTML='<div class="pdp-not-found"><h1>محصول پیدا نشد</h1><p class="lead">'+esc(e.message)+'</p><a class="btn" href="/">بازگشت به فروشگاه</a></div>'});
+})();
+</script>
+</body>
+</html>

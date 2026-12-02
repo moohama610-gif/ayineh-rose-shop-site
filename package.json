@@ -1,0 +1,13 @@
+{
+  "name": "ayineh-rose-shop",
+  "version": "1.4.0",
+  "description": "فروشگاه اینترنتی لوازم آرایشی و بهداشتی (بدون وابستگی بیرونی)",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

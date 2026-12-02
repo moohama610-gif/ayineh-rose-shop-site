@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>حساب من | آیینه‌رز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<main class="wrap page"><h1>حساب من</h1><div id="box"><p class="note">در حال بارگذاری…</p></div></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/common.js"></script>
+<script>
+shell("account");
+var box=$("#box");
+function when(s){return new Date(String(s).replace(" ","T")+"Z").toLocaleDateString("fa-IR",{year:"numeric",month:"long",day:"numeric"})}
+function orderCard(o){
+  return '<div class="ord"><header><b dir="ltr">'+esc(o.code)+'</b><span class="pill '+esc(o.status)+'">'+esc(STATUS_FA[o.status]||o.status)+'</span></header>'+
+   '<div class="note num">'+when(o.created)+' · '+esc(o.province)+'، '+esc(o.city)+' · '+(o.pay==="cod"?"پرداخت در محل":"پرداخت اینترنتی")+'</div>'+
+   '<ul style="margin:8px 0;padding-inline-start:20px">'+o.items.map(function(i){return '<li class="num">'+esc(i.name)+' × '+fa(i.qty)+'</li>'}).join("")+'</ul>'+
+   '<b class="num">مبلغ کل: '+money(o.total)+'</b>'+(o.discount?'<span class="note num"> (تخفیف '+money(o.discount)+')</span>':'')+'</div>';
+}
+function fld(id,label,input,w){return '<div class="fld'+(w?' w':'')+'"><label for="'+id+'">'+label+'</label>'+input+'</div>'}
+function msg(el,text,ok){el.innerHTML=text?'<div class="flash '+(ok?'ok':'err')+'">'+esc(text)+'</div>':''}
+
+function guest(){
+  box.innerHTML='<div class="cols2">'+
+   '<div class="panel"><div class="tabs"><button class="chip" id="tl" type="button" aria-pressed="true">ورود</button><button class="chip" id="tr" type="button" aria-pressed="false">ثبت‌نام</button></div>'+
+   '<div id="m1"></div>'+
+   '<form id="login" class="formgrid" novalidate>'+fld("l-phone","شماره موبایل",'<input id="l-phone" inputmode="tel" dir="ltr" style="text-align:right" autocomplete="tel">',1)+fld("l-pass","رمز عبور",'<input id="l-pass" type="password" autocomplete="current-password">',1)+'<button class="btn acc w" type="submit">ورود</button></form>'+
+   '<form id="reg" class="formgrid" hidden novalidate>'+fld("r-name","نام و نام خانوادگی",'<input id="r-name" autocomplete="name">',1)+fld("r-phone","شماره موبایل",'<input id="r-phone" inputmode="tel" dir="ltr" style="text-align:right" autocomplete="tel">',1)+fld("r-pass","رمز عبور (حداقل ۸ نویسه)",'<input id="r-pass" type="password" autocomplete="new-password">',1)+'<button class="btn acc w" type="submit">ساخت حساب</button></form></div>'+
+   '<div class="panel"><h2 style="font-size:20px;margin-bottom:6px">پیگیری سفارش بدون ورود</h2><p class="note" style="margin-top:0">کد پیگیری و شماره موبایل سفارش را وارد کن.</p><div id="m2"></div>'+
+   '<form id="track" class="formgrid" novalidate>'+fld("t-code","کد پیگیری",'<input id="t-code" dir="ltr" style="text-align:right" placeholder="AR-XXXXXX-0000">',1)+fld("t-phone","شماره موبایل",'<input id="t-phone" inputmode="tel" dir="ltr" style="text-align:right">',1)+'<button class="btn w" type="submit">پیگیری</button></form><div id="tres" style="margin-top:14px"></div></div></div>';
+  function tab(reg){$("#login").hidden=reg;$("#reg").hidden=!reg;$("#tl").setAttribute("aria-pressed",String(!reg));$("#tr").setAttribute("aria-pressed",String(reg));msg($("#m1"),"")}
+  $("#tl").onclick=function(){tab(false)};$("#tr").onclick=function(){tab(true)};
+  $("#login").onsubmit=function(e){e.preventDefault();api("/api/auth/login",{method:"POST",body:{phone:$("#l-phone").value,password:$("#l-pass").value}}).then(load).catch(function(er){msg($("#m1"),er.message)})};
+  $("#reg").onsubmit=function(e){e.preventDefault();api("/api/auth/register",{method:"POST",body:{name:$("#r-name").value,phone:$("#r-phone").value,password:$("#r-pass").value}}).then(load).catch(function(er){msg($("#m1"),er.message)})};
+  $("#track").onsubmit=function(e){e.preventDefault();msg($("#m2"),"");$("#tres").innerHTML="";
+    api("/api/orders/track?code="+encodeURIComponent($("#t-code").value)+"&phone="+encodeURIComponent($("#t-phone").value)).then(function(o){$("#tres").innerHTML=orderCard(o)}).catch(function(er){msg($("#m2"),er.message)})};
+}
+function home(u){
+  box.innerHTML='<div class="panel" style="margin-bottom:20px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><b style="font-size:18px">'+esc(u.name)+'</b><div class="note num" dir="ltr" style="text-align:start">'+esc(u.phone)+'</div></div><div class="row-actions">'+(u.role==="admin"?'<a class="btn acc sm" href="/admin">پنل مدیریت</a>':'')+'<button class="btn ghost sm" id="out" type="button">خروج</button></div></div></div>'+
+   '<div class="cols2"><div><h2 style="font-size:20px;margin-bottom:12px">سفارش‌های من</h2><div id="orders"><p class="note">در حال بارگذاری…</p></div></div>'+
+   '<div class="panel"><h2 style="font-size:20px;margin-bottom:12px">تغییر رمز عبور</h2><div id="m3"></div><form id="pw" class="formgrid" novalidate>'+fld("p-cur","رمز فعلی",'<input id="p-cur" type="password" autocomplete="current-password">',1)+fld("p-new","رمز جدید (حداقل ۸ نویسه)",'<input id="p-new" type="password" autocomplete="new-password">',1)+'<button class="btn w" type="submit">ذخیره رمز جدید</button></form></div></div>';
+  $("#out").onclick=function(){api("/api/auth/logout",{method:"POST",body:{}}).then(load)};
+  $("#pw").onsubmit=function(e){e.preventDefault();api("/api/me/password",{method:"POST",body:{current:$("#p-cur").value,password:$("#p-new").value}}).then(function(){msg($("#m3"),"رمز عبور تغییر کرد.",true);$("#pw").reset()}).catch(function(er){msg($("#m3"),er.message)})};
+  api("/api/me/orders").then(function(list){$("#orders").innerHTML=list.length?list.map(orderCard).join(""):'<div class="empty" style="grid-column:auto">هنوز سفارشی ثبت نکرده‌ای. <a href="/">رفتن به فروشگاه</a></div>'}).catch(function(er){$("#orders").innerHTML='<div class="flash err">'+esc(er.message)+'</div>'});
+}
+function load(){api("/api/me").then(function(r){r.user?home(r.user):guest()}).catch(function(){box.innerHTML='<div class="flash err">ارتباط با سرور برقرار نشد.</div>'})}
+load();
+</script>
+</body>
+</html>

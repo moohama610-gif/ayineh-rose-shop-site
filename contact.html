@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تماس با ما | آیینه‌رز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<main class="wrap page">
+<h1>تماس با ما</h1>
+<p class="lead">پیام بگذار تا در اسرع وقت با تو تماس گرفته شود.</p>
+<div class="cols2">
+  <div class="panel">
+    <div id="m"></div>
+    <form id="f" class="formgrid" novalidate>
+      <div class="fld w"><label for="c-name">نام و نام خانوادگی</label><input id="c-name" autocomplete="name"></div>
+      <div class="fld w"><label for="c-phone">شماره موبایل</label><input id="c-phone" inputmode="tel" dir="ltr" style="text-align:right" autocomplete="tel"></div>
+      <div class="fld w"><label for="c-msg">پیام</label><textarea id="c-msg"></textarea></div>
+      <button class="btn acc w" type="submit">ارسال پیام</button>
+    </form>
+  </div>
+  <div class="panel" id="info"><h2 style="font-size:20px;margin-bottom:10px">اطلاعات تماس</h2><p class="note">در حال بارگذاری…</p></div>
+</div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/common.js"></script>
+<script>
+shell("contact");
+api("/api/settings").then(function(s){
+  var rows=[["تلفن",s.phone],["نشانی",s.address],["ساعت پاسخ‌گویی",s.hours]].filter(function(r){return r[1]});
+  $("#info").innerHTML='<h2 style="font-size:20px;margin-bottom:10px">اطلاعات تماس</h2>'+(rows.length?'<dl class="spec">'+rows.map(function(r){return '<dt>'+r[0]+'</dt><dd class="num">'+esc(r[1])+'</dd>'}).join("")+'</dl>':'<p class="note">برای تماس از فرم کنار صفحه استفاده کن.</p>');
+});
+$("#f").onsubmit=function(e){
+  e.preventDefault();
+  api("/api/contact",{method:"POST",body:{name:$("#c-name").value,phone:$("#c-phone").value,message:$("#c-msg").value}})
+   .then(function(){$("#m").innerHTML='<div class="flash ok">پیام ثبت شد. به‌زودی با تو تماس می‌گیریم.</div>';$("#f").reset()})
+   .catch(function(er){$("#m").innerHTML='<div class="flash err">'+esc(er.message)+'</div>'});
+};
+</script>
+</body>
+</html>

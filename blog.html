@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>وبلاگ | آیینه‌رز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<main class="wrap page">
+<h1>وبلاگ</h1>
+<p class="lead">راهنمای کوتاه برای مراقبت از پوست و مو.</p>
+<div class="postlist" id="list"><p class="note">در حال بارگذاری…</p></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+shell("blog");
+api("/api/posts").then(function(l){
+  $("#list").innerHTML=l.length?l.map(function(p){return '<a href="/post?slug='+encodeURIComponent(p.slug)+'"><h2>'+esc(p.title)+'</h2><p>'+esc(p.excerpt)+'</p></a>'}).join(""):'<p class="note">هنوز مطلبی منتشر نشده است.</p>';
+});
+</script>
+</body>
+</html>

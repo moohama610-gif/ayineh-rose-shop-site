@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>پنل مدیریت | آیینه‌رز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<main class="wrap page"><h1>پنل مدیریت</h1><div id="root"><p class="note">در حال بارگذاری…</p></div></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/common.js"></script>
+<script src="/js/art.js"></script>
+<script>
+shell("");
+var root=$("#root"), VIEW="dash";
+var CATS=Object.keys(CAT_FA);
+var KINDS=[["stick","رژلب / استیک"],["tube","تیوپ"],["mascara","ریمل"],["palette","پالت"],["pencil","مداد"],["pump","پمپی"],["compact","پودر فشرده"],["dropper","قطره‌چکان"],["jar","جار"],["bottle","بطری"],["perfume","عطر"]];
+var SKINS=[["oily","چرب"],["dry","خشک"],["combo","مختلط"],["sens","حساس"]];
+function when(s){return new Date(String(s).replace(" ","T")+"Z").toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"})}
+function flash(el,t,ok){el.innerHTML=t?'<div class="flash '+(ok?'ok':'err')+'">'+esc(t)+'</div>':''}
+function sel(id,opts,val){return '<select id="'+id+'">'+opts.map(function(o){var v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(String(v)===String(val)?' selected':'')+'>'+esc(l)+'</option>'}).join("")+'</select>'}
+function field(id,label,input,w,hint){return '<div class="fld'+(w?' w':'')+'"><label for="'+id+'">'+label+'</label>'+input+(hint?'<span class="hint">'+hint+'</span>':'')+'</div>'}
+
+/* ---------- login gate ---------- */
+function gate(user){
+  root.innerHTML='<div class="panel" style="max-width:420px"><h2 style="font-size:20px;margin-bottom:10px">ورود مدیر</h2>'+(user?'<div class="flash err">این حساب دسترسی مدیر ندارد.</div>':'')+'<div id="m"></div><form id="lf" class="formgrid" novalidate>'+field("a-phone","شماره موبایل",'<input id="a-phone" inputmode="tel" dir="ltr" style="text-align:right" autocomplete="username">',1)+field("a-pass","رمز عبور",'<input id="a-pass" type="password" autocomplete="current-password">',1)+'<button class="btn acc w" type="submit">ورود</button></form></div>';
+  $("#lf").onsubmit=function(e){e.preventDefault();api("/api/auth/login",{method:"POST",body:{phone:$("#a-phone").value,password:$("#a-pass").value}}).then(boot).catch(function(er){flash($("#m"),er.message)})};
+}
+function boot(){api("/api/me").then(function(r){r.user&&r.user.role==="admin"?app():gate(r.user)}).catch(function(){root.innerHTML='<div class="flash err">ارتباط با سرور برقرار نشد.</div>'})}
+
+/* ---------- shell ---------- */
+var NAV=[["dash","داشبورد"],["products","محصولات"],["orders","سفارش‌ها"],["consults","پیام‌ها و مشاوره"],["reviews","نظرهای کاربران"],["coupons","کدهای تخفیف"],["settings","تنظیمات"]];
+function app(){
+  root.innerHTML='<div class="adm"><nav id="nav" aria-label="بخش‌های مدیریت">'+NAV.map(function(n){return '<button type="button" data-v="'+n[0]+'" aria-pressed="false">'+n[1]+'</button>'}).join("")+'<button type="button" id="out" style="color:var(--accent)">خروج</button></nav><section id="view" style="min-width:0"></section></div>';
+  $("#nav").addEventListener("click",function(e){var b=e.target.closest("[data-v]");if(b)go(b.dataset.v)});
+  $("#out").onclick=function(){api("/api/auth/logout",{method:"POST",body:{}}).then(boot)};
+  go(VIEW);
+}
+function go(v){
+  VIEW=v;$$("#nav [data-v]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===v))});
+  var el=$("#view");el.innerHTML='<p class="note">در حال بارگذاری…</p>';
+  views[v](el).catch(function(er){if(er.status===401||er.status===403)return boot();el.innerHTML='<div class="flash err">'+esc(er.message)+'</div>'});
+}
+var views={};
+
+/* ---------- dashboard ---------- */
+views.dash=function(el){return api("/api/admin/stats").then(function(s){
+  el.innerHTML='<div class="stats">'+[["سفارش جدید",s.newOrders],["کل سفارش‌ها",s.orders],["فروش (بدون لغوشده)",money(s.revenue)],["محصول فعال",s.products],["کاربران",s.users],["پیام جدید",s.newConsults]].map(function(x){return '<div class="stat"><b class="num">'+(typeof x[1]==="number"?fa(x[1]):x[1])+'</b><span>'+x[0]+'</span></div>'}).join("")+'</div>'+
+   '<h2 style="font-size:18px;margin-bottom:10px">موجودی کم (۵ عدد یا کمتر)</h2>'+(s.lowStock.length?'<div class="tw"><table class="t"><tbody>'+s.lowStock.map(function(p){return '<tr><td>'+esc(p.name)+'</td><td class="num">'+fa(p.stock)+' عدد</td></tr>'}).join("")+'</tbody></table></div>':'<p class="note">همه محصولات موجودی کافی دارند.</p>');
+})};
+
+/* ---------- products ---------- */
+views.products=function(el){return api("/api/admin/products").then(function(list){
+  window.__PL=list;
+  el.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap"><h2 style="font-size:18px">محصولات ('+fa(list.length)+')</h2><button class="btn acc sm" id="np" type="button">محصول جدید</button></div>'+
+   '<div class="tw"><table class="t"><thead><tr><th></th><th>نام</th><th>دسته</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th></th></tr></thead><tbody>'+
+   list.map(function(p){return '<tr><td><span class="thumb" style="--c:'+esc(p.c)+'">'+artOf(p)+'</span></td><td>'+esc(p.n)+'</td><td>'+esc(CAT_FA[p.cat])+'</td><td class="num">'+money(p.p)+(p.old?'<br><s class="note">'+money(p.old)+'</s>':'')+'</td><td class="num">'+fa(p.s)+'</td><td><span class="pill '+(p.active?'paid':'cancelled')+'">'+(p.active?'فعال':'غیرفعال')+'</span></td><td><div class="row-actions"><button class="btn ghost sm" data-edit="'+p.id+'" type="button">ویرایش</button></div></td></tr>'}).join("")+'</tbody></table></div>';
+  $("#np").onclick=function(){productForm(null)};
+  el.onclick=function(e){var b=e.target.closest("[data-edit]");if(b)productForm(window.__PL.filter(function(p){return p.id===+b.dataset.edit})[0])};
+})};
+function modal(html){
+  closeModal();
+  var m=document.createElement("div");m.className="modal dim on";m.id="am";m.innerHTML='<div class="sheet pad">'+html+'</div>';
+  m.addEventListener("mousedown",function(e){if(e.target===m)closeModal()});document.body.appendChild(m);return m;
+}
+function closeModal(){var m=$("#am");if(m)m.remove()}
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeModal()});
+function productForm(p){
+  p=p||{n:"",brand:"",cat:"skin",k:"bottle",c:"#C2185B",p:"",old:"",s:10,tag:"",d:"",sp:[],ing:[],skin:[],active:1};
+  var m=modal('<h2 style="font-size:20px;margin-bottom:12px">'+(p.id?'ویرایش محصول':'محصول جدید')+'</h2><div id="pm"></div><form id="pf" class="formgrid" novalidate>'+
+   field("f-n","نام محصول",'<input id="f-n" value="'+esc(p.n)+'">',1)+
+   field("f-brand","برند محصول (برای فیلتر برند)",'<input id="f-brand" maxlength="80" value="'+esc(p.brand||"")+'" placeholder="مثلاً نام برند">')+
+   field("f-cat","دسته",sel("f-cat",CATS.map(function(c){return [c,CAT_FA[c]]}),p.cat))+
+   field("f-k","نوع بسته‌بندی (برای تصویر برداری)",sel("f-k",KINDS,p.k))+
+   field("f-p","قیمت (تومان)",'<input id="f-p" inputmode="numeric" value="'+esc(p.p)+'">')+
+   field("f-old","قیمت قبل از تخفیف (اختیاری)",'<input id="f-old" inputmode="numeric" value="'+esc(p.old||"")+'">')+
+   field("f-s","موجودی",'<input id="f-s" inputmode="numeric" value="'+esc(p.s)+'">')+
+   field("f-tag","برچسب (اختیاری، مثل پرفروش)",'<input id="f-tag" maxlength="24" value="'+esc(p.tag||"")+'">')+
+   field("f-c","رنگ محصول",'<input id="f-c" type="color" value="'+esc(p.c)+'">')+
+   field("f-img","عکس محصول (PNG، JPG یا WebP، حداکثر ۳ مگابایت)",'<input id="f-img" type="file" accept="image/png,image/jpeg,image/webp">'+(p.image?'<img src="'+esc(p.image)+'" alt="" style="width:80px;height:80px;object-fit:cover;border-radius:10px;margin-top:6px">':''),1)+
+   field("f-d","توضیح",'<textarea id="f-d">'+esc(p.d)+'</textarea>',1)+
+   field("f-sp","مشخصات (هر خط: عنوان: مقدار)",'<textarea id="f-sp" placeholder="حجم: ۵۰ میلی‌لیتر">'+esc((p.sp||[]).map(function(x){return x[0]+": "+x[1]}).join("\n"))+'</textarea>',1)+
+   field("f-ing","ترکیبات یا نت‌ها (با ویرگول جدا کن)",'<input id="f-ing" value="'+esc((p.ing||[]).join("، "))+'">',1)+
+   '<div class="fld w"><label>مناسب نوع پوست</label><div class="grp" style="display:flex;gap:14px;flex-wrap:wrap">'+SKINS.map(function(s){return '<label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" name="sk" value="'+s[0]+'"'+((p.skin||[]).indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>'}).join("")+'</div></div>'+
+   '<label class="w" style="display:flex;gap:8px;align-items:center;grid-column:1/-1"><input type="checkbox" id="f-act"'+(p.active?' checked':'')+'> نمایش در فروشگاه</label>'+
+   '<div class="w" style="grid-column:1/-1;display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" type="button" id="cx">انصراف</button><button class="btn acc" type="submit">ذخیره</button></div></form>');
+  $("#cx").onclick=closeModal;
+  $("#pf").onsubmit=function(e){
+    e.preventDefault();
+    var btn=$("#pf button[type=submit]");btn.disabled=true;
+    var body={n:$("#f-n").value,brand:$("#f-brand").value,cat:$("#f-cat").value,k:$("#f-k").value,c:$("#f-c").value,p:toEn($("#f-p").value),old:toEn($("#f-old").value),s:toEn($("#f-s").value),tag:$("#f-tag").value,d:$("#f-d").value,
+      sp:$("#f-sp").value.split("\n").map(function(l){var i=l.indexOf(":");return i<0?null:[l.slice(0,i),l.slice(i+1)]}).filter(Boolean),
+      ing:$("#f-ing").value.split(/[,،]/).map(function(x){return x.trim()}).filter(Boolean),
+      skin:$$("input[name=sk]:checked").map(function(x){return x.value}),active:$("#f-act").checked?1:0,image:p.image||null};
+    var file=$("#f-img").files[0];
+    var up=file?new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(api("/api/admin/upload",{method:"POST",body:{dataUrl:r.result}}))};r.onerror=function(){rej(new Error("خواندن فایل ممکن نشد."))};r.readAsDataURL(file)}).then(function(u){body.image=u.path}):Promise.resolve();
+    up.then(function(){return api(p.id?"/api/admin/products/"+p.id:"/api/admin/products",{method:p.id?"PUT":"POST",body:body})})
+     .then(function(){closeModal();toast("ذخیره شد");go("products")})
+     .catch(function(er){btn.disabled=false;flash($("#pm"),er.message)});
+  };
+}
+
+/* ---------- orders ---------- */
+views.orders=function(el){return api("/api/admin/orders").then(function(list){
+  el.innerHTML='<h2 style="font-size:18px;margin-bottom:12px">سفارش‌ها ('+fa(list.length)+')</h2>'+(list.length?list.map(function(o){
+    return '<div class="ord"><header><b dir="ltr">'+esc(o.code)+'</b><span class="num note">'+when(o.created)+'</span></header>'+
+     '<div>'+esc(o.name)+' · <span class="num" dir="ltr">'+esc(o.phone)+'</span></div>'+
+     '<div class="note">'+esc(o.province)+'، '+esc(o.city)+'، '+esc(o.address)+' · کدپستی <span class="num">'+esc(o.zip)+'</span></div>'+
+     '<ul style="margin:8px 0;padding-inline-start:20px">'+o.items.map(function(i){return '<li class="num">'+esc(i.name)+' × '+fa(i.qty)+'</li>'}).join("")+'</ul>'+
+     '<div class="num" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span><b>'+money(o.total)+'</b> <span class="note">('+(o.pay==="cod"?"پرداخت در محل":"پرداخت اینترنتی")+(o.coupon?" · کد "+esc(o.coupon):"")+')</span></span>'+
+     '<label class="note" style="display:flex;gap:8px;align-items:center">وضعیت <select data-st="'+o.id+'"'+(o.status==="cancelled"?' disabled':'')+'>'+Object.keys(STATUS_FA).map(function(k){return '<option value="'+k+'"'+(k===o.status?' selected':'')+'>'+STATUS_FA[k]+'</option>'}).join("")+'</select></label></div></div>';
+  }).join(""):'<p class="note">هنوز سفارشی ثبت نشده است.</p>');
+  el.onchange=function(e){var s=e.target.closest("[data-st]");if(!s)return;
+    if(s.value==="cancelled"&&!confirmTwice(s))return;
+    api("/api/admin/orders/"+s.dataset.st,{method:"PUT",body:{status:s.value}}).then(function(){toast("وضعیت تغییر کرد");go("orders")}).catch(function(er){toast(er.message);go("orders")})};
+})};
+/* confirm() is unavailable in some embedded views, so a second tap is required */
+var _cf={};function confirmTwice(s){if(_cf[s.dataset.st]){delete _cf[s.dataset.st];return true}_cf[s.dataset.st]=1;toast("لغو سفارش موجودی را برمی‌گرداند. برای تأیید دوباره همین گزینه را انتخاب کن.");s.value="new";setTimeout(function(){delete _cf[s.dataset.st]},6000);return false}
+
+/* ---------- consults ---------- */
+views.consults=function(el){return api("/api/admin/consults").then(function(list){
+  el.innerHTML='<h2 style="font-size:18px;margin-bottom:12px">پیام‌ها و درخواست‌های مشاوره ('+fa(list.length)+')</h2>'+(list.length?'<div class="tw"><table class="t"><thead><tr><th>تاریخ</th><th>نام</th><th>موبایل</th><th>نوع / زمان</th><th>متن</th><th></th></tr></thead><tbody>'+list.map(function(c){return '<tr><td class="num">'+when(c.created)+'</td><td>'+esc(c.name)+'</td><td class="num" dir="ltr">'+esc(c.phone)+'</td><td>'+esc(c.skin||"")+(c.time?" · "+esc(c.time):"")+'</td><td style="max-width:260px">'+esc(c.note||"")+'</td><td><button class="btn ghost sm" data-d="'+c.id+'" data-s="'+(c.status==="done"?"new":"done")+'" type="button">'+(c.status==="done"?"انجام شده ✓":"علامت انجام")+'</button></td></tr>'}).join("")+'</tbody></table></div>':'<p class="note">پیامی نیست.</p>');
+  el.onclick=function(e){var b=e.target.closest("[data-d]");if(!b)return;api("/api/admin/consults/"+b.dataset.d,{method:"PUT",body:{status:b.dataset.s}}).then(function(){go("consults")})};
+})};
+
+/* ---------- coupons ---------- */
+views.reviews=function(el){return api("/api/admin/reviews").then(function(list){
+  el.innerHTML='<h2 style="font-size:18px;margin-bottom:12px">مدیریت نظرهای کاربران ('+fa(list.length)+')</h2>'+(list.length?'<div class="tw"><table class="t"><thead><tr><th>محصول / کاربر</th><th>امتیاز</th><th>نظر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>'+list.map(function(r){return '<tr><td>'+esc(r.product_name)+'<br><small>'+esc(r.user_name)+' · '+esc(r.phone)+'</small></td><td class="num">'+fa(r.rating)+' از ۵</td><td style="min-width:220px"><b>'+esc(r.title)+'</b><br>'+esc(r.body)+(r.verified?'<br><small>خریدار تأییدشده</small>':'')+'</td><td>'+({pending:'در انتظار بررسی',approved:'تأییدشده',rejected:'ردشده'}[r.status]||r.status)+'</td><td><div class="row-actions"><button class="btn acc sm" data-review="'+r.id+'" data-status="approved" type="button">تأیید</button><button class="btn ghost sm" data-review="'+r.id+'" data-status="rejected" type="button">رد</button></div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="note">هنوز نظری ثبت نشده است.</p>');
+  el.onclick=function(e){var b=e.target.closest('[data-review]');if(!b)return;api('/api/admin/reviews/'+b.dataset.review,{method:'PUT',body:{status:b.dataset.status}}).then(function(){toast('وضعیت نظر به‌روزرسانی شد');go('reviews')}).catch(function(er){toast(er.message)})};
+})};
+views.coupons=function(el){return api("/api/admin/coupons").then(function(list){
+  el.innerHTML='<h2 style="font-size:18px;margin-bottom:12px">کدهای تخفیف</h2><div class="tw" style="margin-bottom:16px"><table class="t"><thead><tr><th>کد</th><th>درصد</th><th>عنوان</th><th></th></tr></thead><tbody>'+list.map(function(c){return '<tr><td dir="ltr" style="text-align:start"><b>'+esc(c.code)+'</b></td><td class="num">'+fa(c.pct)+'٪</td><td>'+esc(c.label)+'</td><td><button class="btn ghost sm" data-x="'+esc(c.code)+'" type="button">حذف</button></td></tr>'}).join("")+'</tbody></table></div>'+
+   '<div class="panel"><h3 style="margin-bottom:10px;font-size:16px">کد جدید</h3><div id="cm"></div><form id="cf" class="formgrid" novalidate>'+field("k-code","کد (انگلیسی)",'<input id="k-code" dir="ltr" style="text-align:right">')+field("k-pct","درصد تخفیف (۱ تا ۹۰)",'<input id="k-pct" inputmode="numeric">')+field("k-label","عنوان نمایشی",'<input id="k-label">',1)+'<button class="btn acc w" type="submit">افزودن</button></form></div>';
+  $("#cf").onsubmit=function(e){e.preventDefault();api("/api/admin/coupons",{method:"POST",body:{code:$("#k-code").value,pct:$("#k-pct").value,label:$("#k-label").value}}).then(function(){toast("ذخیره شد");go("coupons")}).catch(function(er){flash($("#cm"),er.message)})};
+  el.onclick=function(e){var b=e.target.closest("[data-x]");if(b)api("/api/admin/coupons/"+encodeURIComponent(b.dataset.x),{method:"DELETE"}).then(function(){go("coupons")})};
+})};
+
+/* ---------- settings ---------- */
+views.settings=function(el){return api("/api/settings").then(function(s){
+  el.innerHTML='<h2 style="font-size:18px;margin-bottom:12px">تنظیمات فروشگاه</h2><div class="panel" style="max-width:640px"><div id="sm"></div><form id="sf" class="formgrid" novalidate>'+
+   field("s-name","نام فروشگاه",'<input id="s-name" value="'+esc(s.name)+'">',1)+
+   field("s-ship","هزینه ارسال (تومان)",'<input id="s-ship" inputmode="numeric" value="'+esc(s.shipCost)+'">')+
+   field("s-free","ارسال رایگان از مبلغ (تومان)",'<input id="s-free" inputmode="numeric" value="'+esc(s.freeFrom)+'">')+
+   field("s-phone","تلفن (در صفحه تماس نمایش داده می‌شود)",'<input id="s-phone" dir="ltr" style="text-align:right" value="'+esc(s.phone||"")+'">',1)+
+   field("s-addr","نشانی",'<input id="s-addr" value="'+esc(s.address||"")+'">',1)+
+   field("s-hours","ساعت پاسخ‌گویی",'<input id="s-hours" value="'+esc(s.hours||"")+'">',1)+
+   '<button class="btn acc w" type="submit">ذخیره</button></form></div>';
+  $("#sf").onsubmit=function(e){e.preventDefault();api("/api/admin/settings",{method:"PUT",body:{name:$("#s-name").value,shipCost:toEn($("#s-ship").value),freeFrom:toEn($("#s-free").value),phone:$("#s-phone").value,address:$("#s-addr").value,hours:$("#s-hours").value}}).then(function(){flash($("#sm"),"ذخیره شد.",true)}).catch(function(er){flash($("#sm"),er.message)})};
+})};
+
+boot();
+</script>
+</body>
+</html>

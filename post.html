@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>وبلاگ | آیینه‌رز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+<main class="wrap page prose" id="main"><p class="note">در حال بارگذاری…</p></main>
+<script src="/js/common.js"></script>
+<script>
+shell("blog");
+var slug=new URLSearchParams(location.search).get("slug")||"";
+api("/api/posts/"+encodeURIComponent(slug)).then(function(p){
+  document.title=p.title+" | آیینه‌رز";
+  $("#main").innerHTML='<div class="crumbs"><a href="/blog">وبلاگ</a> / '+esc(p.title)+'</div><h1>'+esc(p.title)+'</h1><p class="lead">'+esc(p.excerpt)+'</p>'+
+   p.body.split(/\n\n+/).map(function(x){return '<p>'+esc(x).replace(/\n/g,"<br>")+'</p>'}).join("")+
+   '<p><a class="btn ghost" href="/blog">همه مطالب</a></p>';
+}).catch(function(e){$("#main").innerHTML='<h1>مطلب پیدا نشد</h1><p><a href="/blog">بازگشت به وبلاگ</a></p>'});
+</script>
+</body>
+</html>
